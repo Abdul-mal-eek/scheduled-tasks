@@ -1,52 +1,95 @@
-import requests
+##################### Hard Starting Project ######################
+
+# 1. Update the birthdays.csv with your friends & family's details.
+# HINT: Make sure one of the entries matches today's date for testing purposes.
+
+# 2. Check if today matches a birthday in the birthdays.csv
+# HINT 1: Only the month and day matter.
+# HINT 2: You could create a dictionary from birthdays.csv that looks like this:
+# birthdays_dict = {
+#     (month, day): data_row
+# }
+#HINT 3: Then you could compare and see if today's month/day matches one of the keys in birthday_dict like this:
+# if (today_month, today_day) in birthdays_dict:
+
+# 3. If step 2 is true, pick a random letter from letter templates and replace the [NAME] with the person's actual name from birthdays.csv
+# HINT: https://www.w3schools.com/python/ref_string_replace.asp
+
+# 4. Send the letter generated in step 3 to that person's email address.
+# HINT: Gmail(smtp.gmail.com), Yahoo(smtp.mail.yahoo.com), Hotmail(smtp.live.com), Outlook(smtp-mail.outlook.com)
+
+import datetime as dt
+import pandas
+import random
+import smtplib
 import os
 
+MY_EMAIL = os.environ["MY_EMAIL"]
+PASSWORD = os.environ["MY_PASSWORD"]
 
-OMW_Endpoint = "https://api.openweathermap.org/data/2.5/forecast"
-api_key = os.environ.get("API_KEY")
 
-weather_params = {
-    "lat": -3.513800,
-    "lon": 23.605190,
-    "appid": api_key,
-    "cnt": 4,
+
+
+print("Email loaded:", bool(MY_EMAIL))
+print("Password loaded:", bool(PASSWORD))
+
+print("Password length:", len(PASSWORD))
+print("Contains spaces:", " " in PASSWORD)
+
+#Get today's date
+today = dt.datetime.now()
+print(today)
+#today_formatted = today.strftime("%A, %B %d, %Y %H:%M:%S")
+
+today_tuple = (today.month, today.day)
+print(today_tuple)
+
+#Read birthdays.csv
+data = pandas.read_csv("birthdays.csv")
+
+#Convert the birthday data into a dictionary
+birthdays_dict = {
+    (row["month"], row["day"]): row for (index, row) in data.iterrows()
 }
-# OLD_BOT_TOKEN = "9257035577:AAE2bH-8-lV39toJ8aXE7OgvUfv_SjbE_Z0"
-BOT_TOKEN = os.environ.get("BOT_TOKEN")
-CHAT_ID = os.environ.get("CHAT_ID")
+print(birthdays_dict)
 
-response = requests.get(OMW_Endpoint, params=weather_params)
-response.raise_for_status()
+#Check if today matches anyone's birthay
+if today_tuple in birthdays_dict:
+    birthday_person = birthdays_dict[today_tuple]
 
-weather_data = response.json()
+    #Get the person's name and email
+    name = birthday_person["name"]
+    email = birthday_person["email"]
+    #OR
+    #name = birthdays_dict[(11, 13)]["name"]
+    #email = birthdays_dict[11, 13]["email"]
 
-# Check for rain
-will_rain = False
+    random_letter = random.choice([
+        "letter_templates/letter_1.txt",
+        "letter_templates/letter_2.txt",
+        "letter_templates/letter_3.txt",
+    ])
 
-for hour_data in weather_data["list"]:
-    condition_code = hour_data["weather"][0]["id"]
+    #Read the selected letter
+    with open(random_letter) as letter_file:
+        letter_contents = letter_file.read()
 
-    if int(condition_code) < 700:
-        will_rain = True
+    letter_contents= letter_contents.replace("[NAME]", name)
 
-if will_rain:
-    message = "Bring an umbrella! Rain is expected. ☔"
+    #Send the birthday email
+    with smtplib.SMTP("smtp.gmail.com", 587) as connection:
+        connection.starttls()
+        connection.login(MY_EMAIL, PASSWORD)
+
+        connection.sendmail(
+            from_addr=MY_EMAIL,
+            to_addrs=email,
+            msg=f"Subject: Happy Birthday!\n\n{letter_contents}"
+        )
+    print(f"Birthday message sent to{name}")
+
 else:
-    message = "No rain expected today."
-
-telegram_url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
-
-telegram_params = {
-    "chat_id": CHAT_ID,
-    "text": message
-}
-
-telegram_response = requests.get(telegram_url,
-                                 params=telegram_params
-)
-telegram_response.raise_for_status()
-
-print(telegram_response.json())
+    print("No birthdays today")
 
 
 
@@ -54,68 +97,68 @@ print(telegram_response.json())
 
 
 
+#--------------------------------OR--------------------------------------------#
+#This one sends email to every single person even if they share the same birthday
 
-
-#--------------------------OR------------------------------------------#
-
-# import requests
+# import datetime as dt
+# import pandas
+# import random
+# import smtplib
+# import os
+# from email.message import EmailMessage
 #
-# OMW_Endpoint = "https://api.openweathermap.org/data/2.5/forecast"
-# api_key = "e54f628b01bbe07e46f7565325a30132"
+# # Sender's email credentials
+# MY_EMAIL = os.environ["MY_EMAIL"]
+# PASSWORD = os.environ["MY_PASSWORD"]
 #
-# weather_params = {
-#     "lat": -3.513800,
-#     "lon": 23.605190,
-#     "appid": api_key,
-#     "cnt": 4,
-# }
+# # Get today's date
+# today = dt.datetime.now()
+# today_tuple = (today.month, today.day)
 #
-# BOT_TOKEN = "8839302239:AAGWmkMWgTlTim4A39_Bu4pfd2JFmtaN3p8"
-# CHAT_ID = "6388494475"
+# print("Today's date:", today_tuple)
 #
+# # Read birthdays.csv
+# data = pandas.read_csv("birthdays.csv")
 #
-# response = requests.get(OMW_Endpoint, params=weather_params)
-# response.raise_for_status()
+# # Check everyone's birthday
+# for index, row in data.iterrows():
 #
-# weather_data = response.json()
+#     birthday_tuple = (int(row["month"]), int(row["day"]))
 #
-# #Check for rain
-# will_rain = False
-# for hour_data in weather_data["list"]:
-#     condition_code = hour_data["weather"][0]["id"]
+#     if today_tuple == birthday_tuple:
 #
-#     if int(condition_code) < 700:
-#         will_rain = True
+#         # Get the person's name and email
+#         name = row["name"]
+#         email = row["email"]
 #
-# if will_rain:
-#     message = "Bring an umbrella! Rain is expected. ☔"
-#     telegram_url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
+#         # Select a random birthday letter
+#         random_letter = random.choice([
+#             "letter_templates/letter_1.txt",
+#             "letter_templates/letter_2.txt",
+#             "letter_templates/letter_3.txt"
+#         ])
 #
-#     telegram_params = {
-#         "chat_id": CHAT_ID,
-#         "text": message
-#     }
-#     #print("Bring an umbrella!")
+#         # Read the selected letter
+#         with open(random_letter) as letter_file:
+#             letter_contents = letter_file.read()
 #
-#     telegram_response = requests.get(telegram_url, params=telegram_params)
-#     telegram_response.raise_for_status()
+#         # Replace [NAME] with the person's actual name
+#         letter_contents = letter_contents.replace("[NAME]", name)
 #
-#     print(telegram_response.json())
+#         # Create email
+#         msg = EmailMessage()
+#         msg["Subject"] = "Happy Birthday!"
+#         msg["From"] = MY_EMAIL
+#         msg["To"] = email
+#         msg.set_content(letter_contents)
+#
+#         # Send birthday email
+#         with smtplib.SMTP("smtp.gmail.com", 587) as connection:
+#             connection.starttls()
+#             connection.login(MY_EMAIL, PASSWORD)
+#             connection.send_message(msg)
+#
+#         print(f"Birthday email successfully sent to {name} ({email})")
+#
 # else:
-#     message = "No rain expected today."
-#     telegram_url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
-#
-#     telegram_params = {
-#         "chat_id": CHAT_ID,
-#         "text": message
-#     }
-#     # print("No rain expected today!")
-#
-#     telegram_response = requests.get(telegram_url, params=telegram_params)
-#     telegram_response.raise_for_status()
-#
-#     print(telegram_response.json())
-#
-#
-#
-#
+#     print("Birthday check completed.")
