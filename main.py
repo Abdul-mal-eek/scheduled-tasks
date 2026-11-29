@@ -1,89 +1,121 @@
-##################### Hard Starting Project ######################
-
-# 1. Update the birthdays.csv with your friends & family's details.
-# HINT: Make sure one of the entries matches today's date for testing purposes.
-
-# 2. Check if today matches a birthday in the birthdays.csv
-# HINT 1: Only the month and day matter.
-# HINT 2: You could create a dictionary from birthdays.csv that looks like this:
-# birthdays_dict = {
-#     (month, day): data_row
-# }
-#HINT 3: Then you could compare and see if today's month/day matches one of the keys in birthday_dict like this:
-# if (today_month, today_day) in birthdays_dict:
-
-# 3. If step 2 is true, pick a random letter from letter templates and replace the [NAME] with the person's actual name from birthdays.csv
-# HINT: https://www.w3schools.com/python/ref_string_replace.asp
-
-# 4. Send the letter generated in step 3 to that person's email address.
-# HINT: Gmail(smtp.gmail.com), Yahoo(smtp.mail.yahoo.com), Hotmail(smtp.live.com), Outlook(smtp-mail.outlook.com)
-
-import datetime as dt
-import pandas
-import random
-import smtplib
+import requests
 import os
 
-MY_EMAIL = os.environ["MY_EMAIL"]
-PASSWORD = os.environ["MY_PASSWORD"]
 
-print("Email loaded:", bool(MY_EMAIL))
-print("Password loaded:", bool(PASSWORD))
+OMW_Endpoint = "https://api.openweathermap.org/data/2.5/forecast"
+api_key = os.environ.get("API_KEY")
 
-print("Password length:", len(PASSWORD))
-print("Contains spaces:", " " in PASSWORD)
-
-#Get today's date
-today = dt.datetime.now()
-print(today)
-#today_formatted = today.strftime("%A, %B %d, %Y %H:%M:%S")
-
-today_tuple = (today.month, today.day)
-
-#Read birthdays.csv
-data = pandas.read_csv("birthdays.csv")
-
-#Convert the birthday data into a dictionary
-birthdays_dict = {
-    (row["month"], row["day"]): row for (index, row) in data.iterrows()
+weather_params = {
+    "lat": -3.513800,
+    "lon": 23.605190,
+    "appid": api_key,
+    "cnt": 4,
 }
-#print(birthdays_dict)
+# OLD_BOT_TOKEN = "9257035577:AAE2bH-8-lV39toJ8aXE7OgvUfv_SjbE_Z0"
+BOT_TOKEN = os.environ.get("BOT_TOKEN")
+CHAT_ID = os.environ.get("CHAT_ID")
 
-#Check if today matches anyone's birthay
-if today_tuple in birthdays_dict:
-    birthday_person = birthdays_dict[today_tuple]
+response = requests.get(OMW_Endpoint, params=weather_params)
+response.raise_for_status()
 
-    #Get the person's name and email
-    name = birthday_person["name"]
-    email = birthday_person["email"]
-    #OR
-    #name = birthdays_dict[(11, 13)]["name"]
-    #email = birthdays_dict[11, 13]["email"]
+weather_data = response.json()
 
-    random_letter = random.choice([
-        "letter_templates/letter_1.txt",
-        "letter_templates/letter_2.txt",
-        "letter_templates/letter_3.txt",
-    ])
+# Check for rain
+will_rain = False
 
-    #Read the selected letter
-    with open(random_letter) as letter_file:
-        letter_contents = letter_file.read()
+for hour_data in weather_data["list"]:
+    condition_code = hour_data["weather"][0]["id"]
 
-    letter_contents= letter_contents.replace("[NAME]", name)
+    if int(condition_code) < 700:
+        will_rain = True
 
-    #Send the birthday email
-    with smtplib.SMTP("smtp.gmail.com", 587) as connection:
-        connection.starttls()
-        connection.login(MY_EMAIL, PASSWORD)
-
-        connection.sendmail(
-            from_addr=MY_EMAIL,
-            to_addrs=email,
-            msg=f"Subject: Happy Birthday!\n\n{letter_contents}"
-        )
-    print(f"Birthday message sent to{name}")
-
+if will_rain:
+    message = "Bring an umbrella! Rain is expected. ☔"
 else:
-    print("No birthdays today")
+    message = "No rain expected today."
 
+telegram_url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
+
+telegram_params = {
+    "chat_id": CHAT_ID,
+    "text": message
+}
+
+telegram_response = requests.get(telegram_url,
+                                 params=telegram_params
+)
+telegram_response.raise_for_status()
+
+print(telegram_response.json())
+
+
+
+
+
+
+
+
+
+#--------------------------OR------------------------------------------#
+
+# import requests
+#
+# OMW_Endpoint = "https://api.openweathermap.org/data/2.5/forecast"
+# api_key = "e54f628b01bbe07e46f7565325a30132"
+#
+# weather_params = {
+#     "lat": -3.513800,
+#     "lon": 23.605190,
+#     "appid": api_key,
+#     "cnt": 4,
+# }
+#
+# BOT_TOKEN = "8839302239:AAGWmkMWgTlTim4A39_Bu4pfd2JFmtaN3p8"
+# CHAT_ID = "6388494475"
+#
+#
+# response = requests.get(OMW_Endpoint, params=weather_params)
+# response.raise_for_status()
+#
+# weather_data = response.json()
+#
+# #Check for rain
+# will_rain = False
+# for hour_data in weather_data["list"]:
+#     condition_code = hour_data["weather"][0]["id"]
+#
+#     if int(condition_code) < 700:
+#         will_rain = True
+#
+# if will_rain:
+#     message = "Bring an umbrella! Rain is expected. ☔"
+#     telegram_url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
+#
+#     telegram_params = {
+#         "chat_id": CHAT_ID,
+#         "text": message
+#     }
+#     #print("Bring an umbrella!")
+#
+#     telegram_response = requests.get(telegram_url, params=telegram_params)
+#     telegram_response.raise_for_status()
+#
+#     print(telegram_response.json())
+# else:
+#     message = "No rain expected today."
+#     telegram_url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
+#
+#     telegram_params = {
+#         "chat_id": CHAT_ID,
+#         "text": message
+#     }
+#     # print("No rain expected today!")
+#
+#     telegram_response = requests.get(telegram_url, params=telegram_params)
+#     telegram_response.raise_for_status()
+#
+#     print(telegram_response.json())
+#
+#
+#
+#
